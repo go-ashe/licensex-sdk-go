@@ -7,7 +7,7 @@
 
 LicenseX SDK for Go provides machine-bound, offline license management for Go applications. It generates license requests, verifies Ed25519 signatures, stores licenses locally, and checks license validity at business entry points.
 
-- Bind licenses to a product and a device using a machine code derived from the product ID and device UUID.
+- Bind licenses to a product and device by checking the product ID and normalized device UUID separately.
 - Support trial, perpetual, and time-limited licenses.
 - Import and persist signed licenses, with status, remaining days, features, and usage limits available to your application.
 - Verify licenses locally without connecting to the LicenseX issuer. Request delivery, approval, and license delivery are handled outside the SDK.
@@ -106,7 +106,7 @@ if err := licensex.WriteRequest("request.json", request); err != nil {
 }
 ```
 
-Submit `request.json` to LicenseX for approval and signing. The version argument is your application's version. Requests contain the product ID, version, and machine code, without the raw device UUID. Requests are unsigned; eligibility is determined by LicenseX approval. Requests can be generated before activation or after expiration.
+Submit `request.json` to LicenseX for approval and signing. The version argument is your application's version. Requests contain the product ID, version, and machine code. The machine code uses the `device-uuid-v1` identifier and contains the lowercase device UUID. Requests are unsigned; eligibility is determined by LicenseX approval. Requests can be generated before activation or after expiration.
 
 `WriteRequest()` requires an existing parent directory and refuses to overwrite an existing file. For an HTTP download, use `licensex.MarshalRequest(request)` to obtain the JSON bytes.
 

@@ -29,7 +29,7 @@ func testPayload(t *testing.T) Payload {
 		SchemaVersion: SchemaVersion, LicenseID: "license-1", KeyID: "test-key", Product: "RCS100",
 		CustomerID: "customer-1", ProjectID: "project-1", Type: TypeTrial,
 		IssuedAt: published, PublishedAt: &published, ExpiresAt: &expires,
-		Machine: Machine{Algorithm: MachineAlgorithmDMIUUIDSHA256V1, MachineCode: code},
+		Machine: Machine{Algorithm: MachineAlgorithmDeviceUUIDV1, MachineCode: code},
 		Limits:  map[string]int{"robots": 10}, Features: []string{"transport"},
 	}
 }
@@ -92,8 +92,8 @@ func TestVerifyCamelCaseLicense(t *testing.T) {
 		"customerId": "customer-1",
 		"projectId": "project-1",
 		"machine": {
-			"algorithm": "dmi-uuid-sha256-v1",
-			"machineCode": "v1:7882e7f37401fafe0514d8b41bebb1cede970d047ad25f7628ed0457d9e06170"
+			"algorithm": "device-uuid-v1",
+			"machineCode": "123e4567-e89b-12d3-a456-426614174000"
 		},
 		"type": "trial",
 		"issuedAt": "2026-10-21T23:00:00Z",
@@ -244,7 +244,7 @@ func TestVerifyRejectsInvalidSignedPayload(t *testing.T) {
 		"project":              func(p *Payload) { p.ProjectID = "" },
 		"product":              func(p *Payload) { p.Product = "" },
 		"algorithm":            func(p *Payload) { p.Machine.Algorithm = "other" },
-		"digest":               func(p *Payload) { p.Machine.MachineCode = "v1:" + strings.Repeat("g", 64) },
+		"device UUID":          func(p *Payload) { p.Machine.MachineCode = "g23e4567-e89b-12d3-a456-426614174000" },
 		"zero issued":          func(p *Payload) { p.IssuedAt = time.Time{} },
 		"non UTC issued":       func(p *Payload) { p.IssuedAt = testNow.In(time.FixedZone("UTC+8", 8*3600)) },
 		"zero published":       func(p *Payload) { p.PublishedAt = &time.Time{} },

@@ -25,8 +25,8 @@ func TestRequestJSONFormat(t *testing.T) {
   "productId": "RCS100",
   "productVersion": "1.0.0",
   "machine": {
-    "algorithm": "dmi-uuid-sha256-v1",
-    "machineCode": "v1:7882e7f37401fafe0514d8b41bebb1cede970d047ad25f7628ed0457d9e06170"
+    "algorithm": "device-uuid-v1",
+    "machineCode": "123e4567-e89b-12d3-a456-426614174000"
   }
 }
 `
@@ -50,9 +50,10 @@ func TestMarshalRequestRejectsInvalidData(t *testing.T) {
 		"product":   func(r *Request) { r.ProductID = " " },
 		"version":   func(r *Request) { r.ProductVersion = "" },
 		"algorithm": func(r *Request) { r.Machine.Algorithm = "unknown" },
-		"prefix":    func(r *Request) { r.Machine.MachineCode = "v2:" + strings.Repeat("a", 64) },
-		"length":    func(r *Request) { r.Machine.MachineCode = "v1:abc" },
-		"hex":       func(r *Request) { r.Machine.MachineCode = "v1:" + strings.Repeat("g", 64) },
+		"uppercase": func(r *Request) { r.Machine.MachineCode = strings.ToUpper(testUUID) },
+		"length":    func(r *Request) { r.Machine.MachineCode = "123e4567-e89b-12d3-a456-42661417400" },
+		"hex":       func(r *Request) { r.Machine.MachineCode = "g23e4567-e89b-12d3-a456-426614174000" },
+		"all-zero":  func(r *Request) { r.Machine.MachineCode = "00000000-0000-0000-0000-000000000000" },
 		"size":      func(r *Request) { r.ProductVersion = strings.Repeat("a", MaxRequestSize) },
 		// 输入未超限，JSON 转义后仍可能超过限制。
 		"escaped size": func(r *Request) { r.ProductVersion = strings.Repeat("<", MaxRequestSize/2) },
@@ -121,8 +122,8 @@ func TestGenerateRequest(t *testing.T) {
 				ProductID:      "RCS100",
 				ProductVersion: "1.0",
 				Machine: Machine{
-					Algorithm:   MachineAlgorithmDMIUUIDSHA256V1,
-					MachineCode: "v1:7882e7f37401fafe0514d8b41bebb1cede970d047ad25f7628ed0457d9e06170",
+					Algorithm:   MachineAlgorithmDeviceUUIDV1,
+					MachineCode: "123e4567-e89b-12d3-a456-426614174000",
 				},
 			},
 		},

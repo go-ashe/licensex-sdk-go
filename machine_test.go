@@ -8,12 +8,11 @@ import (
 	"testing"
 )
 
-// TestGenerateMachineCodeLicenseXCompatibility 验证机器码兼容 LicenseX v1，且绑定产品标识。
-func TestGenerateMachineCodeLicenseXCompatibility(t *testing.T) {
-	// 固定 LicenseX v1 的既有结果，防止算法或规范化方式变化导致授权失效。
-	const want = "v1:7882e7f37401fafe0514d8b41bebb1cede970d047ad25f7628ed0457d9e06170"
+// TestGenerateMachineCodeUsesDeviceUUID 验证机器码使用规范化后的设备 UUID。
+func TestGenerateMachineCodeUsesDeviceUUID(t *testing.T) {
+	const want = "123e4567-e89b-12d3-a456-426614174000"
 	// 标准格式、大小写和两端空白、外层花括号均应规范化为相同 UUID。
-	// 产品标识两端的空白也应被去除，不影响既有机器码。
+	// 同一设备在各产品下使用相同机器码。
 	for _, uuid := range []string{
 		"123e4567-e89b-12d3-a456-426614174000",
 		" 123E4567-E89B-12D3-A456-426614174000\n",
@@ -25,11 +24,11 @@ func TestGenerateMachineCodeLicenseXCompatibility(t *testing.T) {
 			t.Errorf("GenerateMachineCode(%q) = %q, %v; want %q", uuid, code, err, want)
 		}
 	}
-	// 更换产品或仅改变产品标识的大小写，都不能复用原产品的机器码。
+	// 更换产品或改变产品标识的大小写时，设备机器码仍相同。
 	for _, product := range []string{"other-product", "rcs100"} {
 		code, err := GenerateMachineCode(product, "123e4567-e89b-12d3-a456-426614174000")
-		if err != nil || code == want {
-			t.Errorf("product %q must have a distinct machine code: %q, %v", product, code, err)
+		if err != nil || code != want {
+			t.Errorf("product %q must have the same machine code: %q, %v", product, code, err)
 		}
 	}
 }
@@ -120,7 +119,7 @@ func TestMachineCode(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !isValidBinding(Machine{Algorithm: MachineAlgorithmDMIUUIDSHA256V1, MachineCode: got}) {
+	if !isValidBinding(Machine{Algorithm: MachineAlgorithmDeviceUUIDV1, MachineCode: got}) {
 		t.Fatalf("invalid machine code: %q", got)
 	}
 	t.Logf("产品 %s 的本机机器码：%s", productID, got)

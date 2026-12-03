@@ -7,7 +7,7 @@
 
 LicenseX Go SDK 为 Go 应用提供绑定设备的离线授权管理能力，用于生成授权申请、校验 Ed25519 签名、本地保存授权，以及在业务入口检查授权有效性。
 
-- 根据产品标识和设备 UUID 生成机器码，将授权绑定到指定产品与设备。
+- 使用规范化后的设备 UUID 作为机器码，验签时分别校验产品标识和设备 UUID。
 - 支持试用、永久和限时授权。
 - 导入并保存签名授权，提供授权状态、剩余天数、功能和额度信息。
 - 在本地完成授权校验，不主动连接 LicenseX 签发端。申请传递、审批和授权交付由 SDK 外部流程完成。
@@ -106,7 +106,7 @@ if err := licensex.WriteRequest("request.json", request); err != nil {
 }
 ```
 
-将 `request.json` 提交给 LicenseX 审批签发。版本参数是当前应用的软件版本。申请包含产品标识、版本和机器码，不包含原始设备 UUID。申请本身未签名，签发资格由 LicenseX 审批。未激活或授权过期时仍可生成申请。
+将 `request.json` 提交给 LicenseX 审批签发。版本参数是当前应用的软件版本。申请包含产品标识、版本和机器码。机器码标识为 `device-uuid-v1`，值为小写的标准 UUID。申请本身未签名，签发资格由 LicenseX 审批。未激活或授权过期时仍可生成申请。
 
 `WriteRequest()` 要求父目录已存在，且不会覆盖已有文件。通过 HTTP 提供下载时，可使用 `licensex.MarshalRequest(request)` 获取 JSON 字节。
 

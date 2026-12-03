@@ -5,9 +5,8 @@ const (
 	// SDK 据此检查文件格式是否受支持，与产品版本和授权有效期无关。
 	SchemaVersion = 1
 
-	// MachineAlgorithmDMIUUIDSHA256V1 标识当前支持的机器码算法。
-	// 使用产品标识和规范化设备 UUID 计算 SHA-256，机器码以 "v1:" 开头。
-	MachineAlgorithmDMIUUIDSHA256V1 = "dmi-uuid-sha256-v1"
+	// MachineAlgorithmDeviceUUIDV1 表示机器码为规范化后的设备 UUID。
+	MachineAlgorithmDeviceUUIDV1 = "device-uuid-v1"
 
 	// MaxLicenseSize 是授权文件及解码后载荷各自的大小上限，单位为字节：1 MiB。
 	MaxLicenseSize = 1 << 20

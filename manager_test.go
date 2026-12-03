@@ -157,7 +157,7 @@ func TestManagerLoadStates(t *testing.T) {
 		{name: "missing", missing: true, wantErr: os.ErrNotExist},
 		{name: "malformed", malformed: true, wantErr: ErrMalformed},
 		{name: "wrong product", change: func(p *Payload) { p.Product = "other" }, wantErr: ErrWrongProduct},
-		{name: "wrong machine", change: func(p *Payload) { p.Machine.MachineCode = "v1:" + strings.Repeat("a", 64) }, wantErr: ErrWrongMachine},
+		{name: "wrong machine", change: func(p *Payload) { p.Machine.MachineCode = "123e4567-e89b-12d3-a456-426614174001" }, wantErr: ErrWrongMachine},
 		{name: "unknown key", change: func(p *Payload) { p.KeyID = "other-key" }, wantErr: ErrUnknownKey},
 		{name: "expired", change: func(p *Payload) { value := testNow; p.ExpiresAt = &value }, state: LicenseStateExpired, checkErr: ErrExpired},
 		{name: "not yet valid", change: func(p *Payload) { p.IssuedAt = testNow.Add(time.Hour) }, state: LicenseStateNotYetValid, checkErr: ErrNotYetValid},
@@ -220,7 +220,7 @@ func TestManagerImportFailurePreservesLicense(t *testing.T) {
 	}{
 		{name: "malformed", invalid: true, wantErr: ErrMalformed},
 		{name: "wrong product", change: func(p *Payload) { p.Product = "other" }, wantErr: ErrWrongProduct},
-		{name: "wrong machine", change: func(p *Payload) { p.Machine.MachineCode = "v1:" + strings.Repeat("a", 64) }, wantErr: ErrWrongMachine},
+		{name: "wrong machine", change: func(p *Payload) { p.Machine.MachineCode = "123e4567-e89b-12d3-a456-426614174001" }, wantErr: ErrWrongMachine},
 		{name: "expired", change: func(p *Payload) { value := testNow; p.ExpiresAt = &value }, wantErr: ErrExpired},
 		{name: "not yet valid", change: func(p *Payload) { p.IssuedAt = testNow.Add(time.Hour) }, wantErr: ErrNotYetValid},
 		{name: "save failure", saveErr: saveErr, wantErr: saveErr},

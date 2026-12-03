@@ -35,7 +35,7 @@ type Request struct {
 // Machine 描述授权或申请文件中的设备绑定信息。
 type Machine struct {
 	Algorithm   string `json:"algorithm"`   // 机器码算法标识，用于说明机器码的计算规则和版本。
-	MachineCode string `json:"machineCode"` // 按指定算法生成的设备机器码。
+	MachineCode string `json:"machineCode"` // 规范化后的设备 UUID。
 }
 
 // Envelope 封装经过 Base64 编码的原始 JSON 字节及其签名。

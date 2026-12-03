@@ -26,7 +26,7 @@ func GenerateRequest(productID, productVersion, deviceUUID string) (Request, err
 		ProductID:      productID,
 		ProductVersion: productVersion,
 		Machine: Machine{
-			Algorithm:   MachineAlgorithmDMIUUIDSHA256V1,
+			Algorithm:   MachineAlgorithmDeviceUUIDV1,
 			MachineCode: code,
 		},
 	}, nil

@@ -3,9 +3,7 @@ package licensex
 import (
 	"bytes"
 	"crypto/ed25519"
-	"crypto/sha256"
 	"encoding/base64"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -243,13 +241,11 @@ func isUTC(value time.Time) bool {
 	return !value.IsZero() && offset == 0
 }
 
-// isValidBinding 检查机器码算法、版本前缀、长度和十六进制格式，不验证设备归属。
+// isValidBinding 检查机器码标识和设备 UUID 的规范格式。
 func isValidBinding(binding Machine) bool {
-	code := binding.MachineCode
-	if binding.Algorithm != MachineAlgorithmDMIUUIDSHA256V1 ||
-		!strings.HasPrefix(code, "v1:") || len(code) != 3+sha256.Size*2 {
+	if binding.Algorithm != MachineAlgorithmDeviceUUIDV1 {
 		return false
 	}
-	_, err := hex.DecodeString(code[3:])
-	return err == nil
+	uuid, err := normalizeDeviceUUID(binding.MachineCode)
+	return err == nil && uuid == binding.MachineCode
 }

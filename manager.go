@@ -72,7 +72,7 @@ func NewManager(options ManagerOptions) (m *Manager, err error) {
 	return
 }
 
-// MachineCode 返回初始化时确定的当前产品机器码。
+// MachineCode 返回初始化时确定的规范化设备 UUID。
 func (m *Manager) MachineCode() string {
 	return m.machineCode
 }
@@ -89,7 +89,7 @@ func (m *Manager) Request(productVersion string) (Request, error) {
 		ProductID:      m.productID,
 		ProductVersion: productVersion,
 		Machine: Machine{
-			Algorithm:   MachineAlgorithmDMIUUIDSHA256V1,
+			Algorithm:   MachineAlgorithmDeviceUUIDV1,
 			MachineCode: m.machineCode,
 		},
 	}, nil
