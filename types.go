@@ -6,22 +6,19 @@ import (
 	"time"
 )
 
-// Payload 是经过签名的授权载荷。Limits 和 Features 字段必须存在。
-// 空 map 或 slice 表示未授予任何明确额度或功能；未列出的额度应视为不可用，不能视为无限制。
+// Payload 是经过签名的授权载荷。
 type Payload struct {
-	SchemaVersion int            `json:"schemaVersion"`         // 授权载荷的格式版本，必须等于 SchemaVersion，用于检查数据格式兼容性。
-	LicenseID     string         `json:"licenseId"`             // 授权文件的唯一编号。
-	KeyID         string         `json:"keyId"`                 // 签发时使用的密钥编号，用于选择受信公钥。
-	Product       string         `json:"product"`               // 被授权的产品标识。
-	CustomerID    string         `json:"customerId"`            // 客户的唯一标识。
-	ProjectID     string         `json:"projectId"`             // 授权所属项目编号，与客户标识分别管理。
-	Machine       Machine        `json:"machine"`               // 授权绑定的设备信息。
-	Type          string         `json:"type"`                  // 授权类型：试用、永久或限时。
-	IssuedAt      time.Time      `json:"issuedAt"`              // 授权开始生效的时间，必须使用 UTC。
-	PublishedAt   *time.Time     `json:"publishedAt,omitempty"` // 授权实际生成发布时间；旧文件可能未记录，必须使用 UTC。
-	ExpiresAt     *time.Time     `json:"expiresAt"`             // 授权截止时间；永久授权必须为 null，限时和试用授权必须填写。
-	Limits        map[string]int `json:"limits"`                // 授予的额度，例如 robots；字段必须存在，未列出的额度不可用。
-	Features      []string       `json:"features"`              // 授予的功能名称；字段必须存在，空数组表示未授予可选功能。
+	SchemaVersion int        `json:"schemaVersion"`         // 授权载荷的格式版本，必须等于 SchemaVersion，用于检查数据格式兼容性。
+	LicenseID     string     `json:"licenseId"`             // 授权文件的唯一编号。
+	KeyID         string     `json:"keyId"`                 // 签发时使用的密钥编号，用于选择受信公钥。
+	Product       string     `json:"product"`               // 被授权的产品标识。
+	CustomerID    string     `json:"customerId"`            // 客户的唯一标识。
+	ProjectID     string     `json:"projectId"`             // 授权所属项目编号，与客户标识分别管理。
+	Machine       Machine    `json:"machine"`               // 授权绑定的设备信息。
+	Type          string     `json:"type"`                  // 授权类型：试用、永久或限时。
+	IssuedAt      time.Time  `json:"issuedAt"`              // 授权开始生效的时间，必须使用 UTC。
+	PublishedAt   *time.Time `json:"publishedAt,omitempty"` // 可选的授权发布时间，填写时必须使用 UTC。
+	ExpiresAt     *time.Time `json:"expiresAt"`             // 授权截止时间；永久授权必须为 null，限时和试用授权必须填写。
 }
 
 // Request 是提交给签发方的未签名机器申请。

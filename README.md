@@ -9,7 +9,7 @@ LicenseX SDK for Go provides machine-bound, offline license management for Go ap
 
 - Bind licenses to a product and device by checking the product ID and normalized device UUID separately.
 - Support trial, perpetual, and time-limited licenses.
-- Import and persist signed licenses, with status, remaining days, features, and usage limits available to your application.
+- Import and persist signed licenses, and expose license details, status, and remaining days to your application.
 - Verify licenses locally without connecting to the LicenseX issuer. Request delivery, approval, and license delivery are handled outside the SDK.
 
 ## Requirements
@@ -126,44 +126,21 @@ if err != nil {
 log.Printf("License %s imported; state: %s", status.LicenseID, status.State)
 ```
 
-Import verifies the signature, fields, product, device, and validity period, then saves the license before publishing it in memory. Renew a license by importing a newly issued file; it replaces the previous license, including its features and limits.
+Import verifies the signature, fields, product, device, and validity period, then saves the license before publishing it in memory. Import a newly issued file to replace the current license.
 
 For HTTP uploads, bound the read with `io.ReadAll(io.LimitReader(reader, licensex.MaxLicenseSize+1))` and reject data exceeding `MaxLicenseSize`. Pass the original envelope containing `payload` and `signature` to `Import()`.
 
 ### Check business access
 
-Call `Check()` at every licensed business entry point, then enforce the granted features and limits in your application. For example:
+Call `Check()` before running a licensed operation. On success it returns the verified `Payload`, including the license, customer, and project IDs, the machine binding, and the validity dates.
 
 ```go
-package integration
-
-import (
-	"fmt"
-	"slices"
-
-	"github.com/go-ashe/licensex-sdk-go"
-)
-
-func CheckTransport(manager *licensex.Manager, totalRobots int) error {
-	if totalRobots < 0 {
-		return fmt.Errorf("robot count must not be negative")
-	}
-	payload, err := manager.Check()
-	if err != nil {
-		return err
-	}
-	if !slices.Contains(payload.Features, "transport") {
-		return fmt.Errorf("transport feature is not licensed")
-	}
-	limit, ok := payload.Limits["robots"]
-	if !ok || limit <= 0 || totalRobots > limit {
-		return fmt.Errorf("robot count exceeds the licensed limit")
-	}
-	return nil
+payload, err := manager.Check()
+if err != nil {
+	return err
 }
+log.Printf("License %s is valid for project %s", payload.LicenseID, payload.ProjectID)
 ```
-
-Here, `totalRobots` is the total count after the proposed operation. Unlisted features and limits are not granted. The SDK does not track or reserve usage; coordinate the limit check and business write in a transaction or other concurrency control.
 
 ### Query license status
 
@@ -219,6 +196,7 @@ Device identity collection and storage can also return underlying errors. Handle
 - **Key rotation:** Configure both old and new trusted keys during a transition. Recreate the manager or restart the service after a key configuration change, then load the license again.
 - **Offline operation:** The SDK does not provide revocation, protection against restoring an older license, or clock rollback detection across restarts. Issuing a replacement does not automatically invalidate old copies.
 - **Direct verification:** Use `Verify()` when managing license state yourself, or `VerifyStatus()` to also display expired or not-yet-valid licenses. `ParsePayload()` and `ValidatePayload()` do not verify signatures and cannot establish business access on their own.
+- The SDK ignores unknown JSON fields when parsing the license payload. The signature covers the complete original payload, including those fields.
 
 ## Documentation and support
 

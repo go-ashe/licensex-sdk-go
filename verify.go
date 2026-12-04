@@ -12,8 +12,8 @@ import (
 	"time"
 )
 
-// ParsePayload 解析授权 JSON，拒绝未知字段和缺少 expiresAt 的载荷。
-// 本函数不验签，也不校验授权权益；签发前调用 ValidatePayload，客户侧调用 Verify。
+// ParsePayload 解析授权 JSON，忽略未知字段，并要求显式提供 expiresAt。
+// 签发前使用 ValidatePayload 校验字段，客户侧使用 Verify 验证授权。
 func ParsePayload(data []byte) (Payload, error) {
 	if len(data) == 0 || len(data) > MaxLicenseSize {
 		return Payload{}, fmt.Errorf("%w: payload size", ErrMalformed)
@@ -24,7 +24,7 @@ func ParsePayload(data []byte) (Payload, error) {
 		*Payload
 		ExpiresAt json.RawMessage `json:"expiresAt"`
 	}{Payload: &payload}
-	if err := decodeJSON(data, &fields); err != nil {
+	if err := json.Unmarshal(data, &fields); err != nil {
 		return Payload{}, fmt.Errorf("%w: payload JSON: %w", ErrMalformed, err)
 	}
 	if len(fields.ExpiresAt) == 0 {
@@ -109,7 +109,7 @@ func verifyPayload(file []byte, trustedKeys PublicKeys, options VerifyOptions) (
 	if err != nil {
 		return Payload{}, err
 	}
-	// 验签前仅使用 keyId 查找可信公钥，不信任任何授权权益。
+	// 验签前仅使用 keyId 查找可信公钥。
 	publicKey, exists := trustedKeys[payload.KeyID]
 	if !exists {
 		return Payload{}, ErrUnknownKey
@@ -213,21 +213,6 @@ func ValidatePayload(payload Payload) error {
 		}
 	default:
 		return fmt.Errorf("%w: license type", ErrInvalidPayload)
-	}
-	if payload.Limits == nil || payload.Features == nil {
-		return fmt.Errorf("%w: limits and features must be present", ErrInvalidPayload)
-	}
-	for name, value := range payload.Limits {
-		if isBlank(name) || value <= 0 {
-			return fmt.Errorf("%w: limit %q must have a name and positive value", ErrInvalidPayload, name)
-		}
-	}
-	features := make(map[string]bool, len(payload.Features))
-	for _, feature := range payload.Features {
-		if isBlank(feature) || features[feature] {
-			return fmt.Errorf("%w: empty or duplicate feature %q", ErrInvalidPayload, feature)
-		}
-		features[feature] = true
 	}
 	return nil
 }

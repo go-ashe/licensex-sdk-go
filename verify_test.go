@@ -30,7 +30,6 @@ func testPayload(t *testing.T) Payload {
 		CustomerID: "customer-1", ProjectID: "project-1", Type: TypeTrial,
 		IssuedAt: published, PublishedAt: &published, ExpiresAt: &expires,
 		Machine: Machine{Algorithm: MachineAlgorithmDeviceUUIDV1, MachineCode: code},
-		Limits:  map[string]int{"robots": 10}, Features: []string{"transport"},
 	}
 }
 
@@ -82,7 +81,7 @@ func TestVerifySignedLicense(t *testing.T) {
 	}
 }
 
-// TestVerifyCamelCaseLicense 验证使用小驼峰字段和 machine 对象签发的完整授权文件。
+// TestVerifyCamelCaseLicense 验证小驼峰字段和 machine 对象，以及忽略载荷中的未知字段。
 func TestVerifyCamelCaseLicense(t *testing.T) {
 	const raw = `{
 		"schemaVersion": 1,
@@ -93,7 +92,8 @@ func TestVerifyCamelCaseLicense(t *testing.T) {
 		"projectId": "project-1",
 		"machine": {
 			"algorithm": "device-uuid-v1",
-			"machineCode": "123e4567-e89b-12d3-a456-426614174000"
+			"machineCode": "123e4567-e89b-12d3-a456-426614174000",
+			"extra": true
 		},
 		"type": "trial",
 		"issuedAt": "2026-10-21T23:00:00Z",
@@ -144,7 +144,7 @@ func TestVerifyTimeBoundaries(t *testing.T) {
 				t.Fatalf("Verify = %+v, %v; want %v", got, err, tc.wantErr)
 			}
 			if err == nil && !reflect.DeepEqual(got, payload) {
-				t.Fatalf("Verify returned different rights: %+v; want %+v", got, payload)
+				t.Fatalf("Verify returned a different payload: %+v; want %+v", got, payload)
 			}
 			status, err := VerifyStatus(file, testKeys(), testOptions(payload))
 			if err != nil || status.State != tc.state || status.LicenseID != payload.LicenseID {
@@ -160,17 +160,25 @@ func TestVerifyTimeBoundaries(t *testing.T) {
 // TestVerifyRejectsUntrustedData 验证篡改、未知密钥、错误公钥及产品或设备不匹配时拒绝授权。
 func TestVerifyRejectsUntrustedData(t *testing.T) {
 	payload := testPayload(t)
-	file := testSign(t, payload)
+	raw, err := json.Marshal(struct {
+		Payload
+		Extra bool `json:"extra"`
+	}{Payload: payload, Extra: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	file := testSignRaw(t, raw)
 	var envelope Envelope
 	if err := json.Unmarshal(file, &envelope); err != nil {
 		t.Fatal(err)
 	}
-	raw, err := base64.StdEncoding.DecodeString(envelope.Payload)
+	envelope.Payload = base64.StdEncoding.EncodeToString(bytes.Replace(raw, []byte("license-1"), []byte("license-2"), 1))
+	tampered, err := json.Marshal(envelope)
 	if err != nil {
 		t.Fatal(err)
 	}
-	envelope.Payload = base64.StdEncoding.EncodeToString(bytes.Replace(raw, []byte("license-1"), []byte("license-2"), 1))
-	tampered, err := json.Marshal(envelope)
+	envelope.Payload = base64.StdEncoding.EncodeToString(bytes.Replace(raw, []byte(`"extra":true`), []byte(`"extra":false`), 1))
+	tamperedExtra, err := json.Marshal(envelope)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -182,6 +190,7 @@ func TestVerifyRejectsUntrustedData(t *testing.T) {
 		wantErr error
 	}{
 		{"tampered", tampered, testKeys(), testOptions(payload), ErrBadSignature},
+		{"tampered unknown field", tamperedExtra, testKeys(), testOptions(payload), ErrBadSignature},
 		{"unknown key", file, nil, testOptions(payload), ErrUnknownKey},
 		{"invalid key length", file, PublicKeys{"test-key": {1}}, testOptions(payload), ErrBadSignature},
 		{"wrong key", file, PublicKeys{"test-key": make(ed25519.PublicKey, ed25519.PublicKeySize)}, testOptions(payload), ErrBadSignature},
@@ -202,7 +211,7 @@ func TestVerifyRejectsUntrustedData(t *testing.T) {
 	}
 }
 
-// TestVerifyRejectsMalformedFile 验证空文件、超长数据、无效编码、未知字段和尾随内容被拒绝。
+// TestVerifyRejectsMalformedFile 验证空文件、超长数据、无效编码、外层未知字段和尾随内容被拒绝。
 func TestVerifyRejectsMalformedFile(t *testing.T) {
 	payload := testPayload(t)
 	file := testSign(t, payload)
@@ -222,7 +231,7 @@ func TestVerifyRejectsMalformedFile(t *testing.T) {
 		"short signature":          []byte(`{"payload":"YQ==","signature":"aA=="}`),
 		"trailing value":           append(testSign(t, payload), []byte(` {}`)...),
 		"trailing garbage":         append(testSign(t, payload), '!'),
-		"unknown payload field":    testSignRaw(t, []byte(`{"expiresAt":null,"extra":true}`)),
+		"invalid extra field JSON": testSignRaw(t, []byte(`{"expiresAt":null,"extra":}`)),
 		"missing expiry":           testSignRaw(t, []byte(`{"schemaVersion":1}`)),
 		"invalid expiry":           testSignRaw(t, []byte(`{"expiresAt":"not a time"}`)),
 		"payload trailing":         testSignRaw(t, []byte(`{"expiresAt":null} {}`)),
@@ -252,12 +261,6 @@ func TestVerifyRejectsInvalidSignedPayload(t *testing.T) {
 		"expiry before issued": func(p *Payload) { value := p.IssuedAt; p.ExpiresAt = &value },
 		"perpetual expiry":     func(p *Payload) { p.Type = TypePerpetual },
 		"unknown type":         func(p *Payload) { p.Type = "other" },
-		"null limits":          func(p *Payload) { p.Limits = nil },
-		"zero limit":           func(p *Payload) { p.Limits["robots"] = 0 },
-		"blank limit":          func(p *Payload) { p.Limits[" "] = 1 },
-		"null features":        func(p *Payload) { p.Features = nil },
-		"blank feature":        func(p *Payload) { p.Features = []string{" "} },
-		"duplicate feature":    func(p *Payload) { p.Features = []string{"transport", "transport"} },
 	} {
 		t.Run(name, func(t *testing.T) {
 			payload := testPayload(t)
@@ -268,7 +271,7 @@ func TestVerifyRejectsInvalidSignedPayload(t *testing.T) {
 				wantErr = ErrUnsupported
 			}
 			if got, err := Verify(testSign(t, payload), testKeys(), options); !errors.Is(err, wantErr) || !reflect.DeepEqual(got, Payload{}) {
-				t.Fatalf("invalid signed payload returned %+v, %v; want no rights and %v", got, err, wantErr)
+				t.Fatalf("invalid signed payload returned %+v, %v; want zero payload and %v", got, err, wantErr)
 			}
 		})
 	}

@@ -4,8 +4,6 @@ import (
 	"bytes"
 	"crypto/ed25519"
 	"fmt"
-	"maps"
-	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -148,7 +146,7 @@ func (m *Manager) Import(data []byte) (Status, error) {
 
 // Status 返回当前时间的可信授权详情；无授权时返回 LicenseStateNotActivated 和 ErrNotActivated。
 // 每次调用都会按当前时间重新计算状态和剩余天数，适合供前端查询展示。
-// 过期或尚未生效时仍返回详情。返回的 map、slice 和时间指针与内部状态隔离。
+// 过期或尚未生效时仍返回详情。返回的时间指针与内部状态隔离。
 func (m *Manager) Status() (Status, error) {
 	payload := m.snapshot()
 	if payload == nil {
@@ -161,8 +159,7 @@ func (m *Manager) Status() (Status, error) {
 	return statusFor(clonePayload(*payload), now), nil
 }
 
-// Check 用于每个受授权控制的业务入口；失败时不返回可用权益。
-// 成功后接入方仍需按 Limits 和 Features 执行具体业务限制。
+// Check 检查当前授权是否在有效期内，成功时返回授权载荷的副本。
 func (m *Manager) Check() (Payload, error) {
 	payload := m.snapshot()
 	if payload == nil {
@@ -219,10 +216,8 @@ func (m *Manager) currentTime() (time.Time, error) {
 	return now, nil
 }
 
-// clonePayload 复制授权中的 map、slice 和时间指针，隔离调用方与内部状态。
+// clonePayload 复制授权中的时间指针，隔离调用方与内部状态。
 func clonePayload(payload Payload) Payload {
-	payload.Limits = maps.Clone(payload.Limits)
-	payload.Features = slices.Clone(payload.Features)
 	if payload.ExpiresAt != nil {
 		value := *payload.ExpiresAt
 		payload.ExpiresAt = &value

@@ -9,7 +9,7 @@ LicenseX Go SDK 为 Go 应用提供绑定设备的离线授权管理能力，用
 
 - 使用规范化后的设备 UUID 作为机器码，验签时分别校验产品标识和设备 UUID。
 - 支持试用、永久和限时授权。
-- 导入并保存签名授权，提供授权状态、剩余天数、功能和额度信息。
+- 导入并保存签名授权，提供授权详情、状态和剩余天数。
 - 在本地完成授权校验，不主动连接 LicenseX 签发端。申请传递、审批和授权交付由 SDK 外部流程完成。
 
 ## 运行环境
@@ -126,44 +126,21 @@ if err != nil {
 log.Printf("已导入授权 %s，状态：%s", status.LicenseID, status.State)
 ```
 
-导入时依次检查签名、字段、产品、设备和有效期，保存成功后才更新内存授权。续期时导入新签发的文件即可，新授权会整体替换旧授权，包括功能和额度。
+导入时检查签名、字段、产品、设备和有效期，保存成功后才更新内存授权。导入新签发的文件即可替换当前授权。
 
 HTTP 上传接口可使用 `io.ReadAll(io.LimitReader(reader, licensex.MaxLicenseSize+1))` 限制读取大小，并拒绝超过 `MaxLicenseSize` 的数据。将包含 `payload` 和 `signature` 的原始授权文件整体传入 `Import()`。
 
 ### 检查业务授权
 
-每个受控业务入口都应调用 `Check()`，成功后再由业务代码执行功能和额度限制。例如：
+在执行受授权控制的操作前调用 `Check()`。校验成功后会返回已验证的 `Payload`，包含授权编号、客户编号、项目编号、设备绑定信息和有效期。
 
 ```go
-package integration
-
-import (
-	"fmt"
-	"slices"
-
-	"github.com/go-ashe/licensex-sdk-go"
-)
-
-func CheckTransport(manager *licensex.Manager, totalRobots int) error {
-	if totalRobots < 0 {
-		return fmt.Errorf("机器人总量不能为负数")
-	}
-	payload, err := manager.Check()
-	if err != nil {
-		return err
-	}
-	if !slices.Contains(payload.Features, "transport") {
-		return fmt.Errorf("授权未包含 transport 功能")
-	}
-	limit, ok := payload.Limits["robots"]
-	if !ok || limit <= 0 || totalRobots > limit {
-		return fmt.Errorf("机器人总量超出授权额度")
-	}
-	return nil
+payload, err := manager.Check()
+if err != nil {
+	return err
 }
+log.Printf("授权 %s 对项目 %s 有效", payload.LicenseID, payload.ProjectID)
 ```
-
-这里的 `totalRobots` 是操作完成后的总量。未列出的功能和额度视为未授予。SDK 不统计或预占实际用量，业务服务应在事务或其他并发控制下完成额度检查和业务写入。
 
 ### 查询授权状态
 
@@ -219,6 +196,7 @@ log.Printf("状态：%s，剩余天数：%d", status.State, status.RemainingDays
 - **公钥轮换**：过渡期同时配置新旧受信公钥。配置变更后需重建管理器或重启服务，再加载授权。
 - **离线运行**：SDK 不提供授权吊销、防旧授权回退或跨重启时间回拨检测。重新签发不会使其他位置的旧授权自动失效。
 - **直接验签**：自行管理授权状态时可使用 `Verify()`；需要展示已过期或未生效授权时使用 `VerifyStatus()`。`ParsePayload()` 和 `ValidatePayload()` 不验签，不能单独作为业务准入依据。
+- 解析授权载荷时会忽略 JSON 中的未知字段。签名覆盖完整的原始载荷字节，包括这些字段。
 
 ## 文档与支持
 

@@ -86,7 +86,6 @@ func TestManagerRequestVersion(t *testing.T) {
 func TestManagerLoadResultIsolation(t *testing.T) {
 	manager, storage := testManager(t, func() time.Time { return testNow })
 	payload := testPayload(t)
-	payload.Features = []string{"reports"}
 	if err := storage.Save(testSign(t, payload)); err != nil {
 		t.Fatal(err)
 	}
@@ -97,8 +96,6 @@ func TestManagerLoadResultIsolation(t *testing.T) {
 	if status.State != LicenseStateValid || status.RemainingDays != 1 {
 		t.Fatalf("unexpected status: %+v", status)
 	}
-	status.Limits["robots"]++
-	status.Features[0] = "changed"
 	*status.ExpiresAt = testNow.Add(-time.Hour)
 	*status.PublishedAt = testNow
 	got, err := manager.Check()
@@ -294,8 +291,6 @@ func TestManagerConcurrentAccess(t *testing.T) {
 				if err != nil || !reflect.DeepEqual(got, want) {
 					t.Fatalf("inconsistent authorization: %+v, %v", got, err)
 				}
-				got.Limits["robots"]++
-				got.Features[0] = "changed"
 				*got.ExpiresAt = testNow
 				*got.PublishedAt = testNow
 			}
