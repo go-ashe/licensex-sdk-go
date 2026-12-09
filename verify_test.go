@@ -248,6 +248,7 @@ func TestVerifyRejectsMalformedFile(t *testing.T) {
 func TestVerifyRejectsInvalidSignedPayload(t *testing.T) {
 	for name, change := range map[string]func(*Payload){
 		"schema":               func(p *Payload) { p.SchemaVersion++ },
+		"negative revision":    func(p *Payload) { p.Revision = -1 },
 		"license id":           func(p *Payload) { p.LicenseID = " " },
 		"customer":             func(p *Payload) { p.CustomerID = "" },
 		"project":              func(p *Payload) { p.ProjectID = "" },

@@ -257,6 +257,55 @@ func TestManagerImportFailurePreservesLicense(t *testing.T) {
 	}
 }
 
+// TestManagerRejectsRevisionRollback 验证旧永久授权无法覆盖已激活的限期授权。
+func TestManagerRejectsRevisionRollback(t *testing.T) {
+	now := testNow
+	manager, storage := testManager(t, func() time.Time { return now })
+	legacy := testPayload(t)
+	legacy.Type, legacy.ExpiresAt = TypePerpetual, nil
+	legacyFile := testSign(t, legacy)
+	if _, err := manager.Import(legacyFile); err != nil {
+		t.Fatal(err)
+	}
+	current := testPayload(t)
+	current.LicenseID, current.Revision = "replacement", 42
+	currentFile := testSign(t, current)
+	for range 2 {
+		if status, err := manager.Import(currentFile); err != nil || status.Revision != current.Revision {
+			t.Fatalf("Import = %+v, %v", status, err)
+		}
+	}
+	conflict := current
+	conflict.LicenseID = "conflict"
+	if _, err := manager.Import(testSign(t, conflict)); !errors.Is(err, ErrLicenseRollback) {
+		t.Fatalf("Import conflict = %v", err)
+	}
+	now = *current.ExpiresAt
+	restarted, err := NewManager(ManagerOptions{
+		ProductID: current.Product, PubKeys: testKeys(), Storage: storage,
+		DeviceUUID: testUUID, Now: func() time.Time { return now },
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	// 即使启动后尚未显式加载，也不能用旧永久文件覆盖已过期的高版本文件。
+	if _, err := restarted.Import(legacyFile); !errors.Is(err, ErrLicenseRollback) {
+		t.Fatalf("Import legacy after restart = %v", err)
+	}
+	if status, err := restarted.Load(); err != nil || status.State != LicenseStateExpired || status.Revision != current.Revision {
+		t.Fatalf("Load = %+v, %v", status, err)
+	}
+	if err := storage.Save(legacyFile); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := restarted.Load(); !errors.Is(err, ErrLicenseRollback) {
+		t.Fatalf("Load legacy = %v", err)
+	}
+	if _, err := restarted.Import(legacyFile); !errors.Is(err, ErrLicenseRollback) {
+		t.Fatalf("Import legacy after failed load = %v", err)
+	}
+}
+
 // TestManagerConcurrentAccess 在并发加载、导入和读取时检查授权一致性及返回值隔离。
 func TestManagerConcurrentAccess(t *testing.T) {
 	manager, _ := testManager(t, func() time.Time { return testNow })

@@ -17,6 +17,8 @@ var (
 	ErrWrongProduct = errors.New("licensex: product mismatch")
 	// ErrWrongMachine 表示授权绑定的机器与当前机器不匹配。
 	ErrWrongMachine = errors.New("licensex: machine mismatch")
+	// ErrLicenseRollback 表示授权签发序号落后，或同一序号对应不同授权。
+	ErrLicenseRollback = errors.New("licensex: license revision rollback or conflict")
 	// ErrNotYetValid 表示授权尚未到生效时间。
 	ErrNotYetValid = errors.New("licensex: not yet valid")
 	// ErrExpired 表示授权已过期。

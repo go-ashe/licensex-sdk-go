@@ -182,6 +182,9 @@ func ValidatePayload(payload Payload) error {
 	if payload.SchemaVersion != SchemaVersion {
 		return fmt.Errorf("%w: schemaVersion", ErrUnsupported)
 	}
+	if payload.Revision < 0 {
+		return fmt.Errorf("%w: revision must be non-negative", ErrInvalidPayload)
+	}
 	for _, field := range []struct{ name, value string }{
 		{"licenseId", payload.LicenseID},
 		{"keyId", payload.KeyID},

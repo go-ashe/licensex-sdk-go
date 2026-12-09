@@ -3,7 +3,9 @@ package licensex
 import (
 	"bytes"
 	"crypto/ed25519"
+	"errors"
 	"fmt"
+	"os"
 	"strings"
 	"sync"
 	"time"
@@ -20,8 +22,10 @@ type Manager struct {
 	now         func() time.Time
 	payload     *Payload
 
-	updateMu sync.Mutex
-	mu       sync.RWMutex
+	updateMu        sync.Mutex
+	revision        int64  // updateMu 保护的已接受最高版本
+	revisionLicense string // 最高版本对应的授权编号
+	mu              sync.RWMutex
 }
 
 // NewManager 校验配置并确定设备身份，不读取已保存的授权。
@@ -115,6 +119,10 @@ func (m *Manager) Load() (result Status, err error) {
 	if err != nil {
 		return Status{}, err
 	}
+	if err = m.checkRevision(status.Payload); err != nil {
+		return Status{}, err
+	}
+	m.rememberRevision(status.Payload)
 	payload := clonePayload(status.Payload)
 	m.publish(&payload)
 	return status, nil
@@ -137,11 +145,54 @@ func (m *Manager) Import(data []byte) (Status, error) {
 	if err != nil {
 		return Status{}, err
 	}
+	if m.revision == 0 {
+		if err := m.loadStoredRevision(options); err != nil {
+			return Status{}, err
+		}
+	}
+	if err := m.checkRevision(payload); err != nil {
+		return Status{}, err
+	}
 	if err := m.storage.Save(data); err != nil {
 		return Status{}, fmt.Errorf("licensex: save license: %w", err)
 	}
+	m.rememberRevision(payload)
 	m.publish(&payload)
 	return statusFor(clonePayload(payload), options.CurrentTime), nil
+}
+
+// loadStoredRevision 导入前从本地签名文件恢复版本，覆盖启动时未调用 Load 的场景。
+// 过期授权仍能提供版本。损坏或无法验签的文件允许通过重新导入修复。
+func (m *Manager) loadStoredRevision(options VerifyOptions) error {
+	data, err := m.storage.Load()
+	if errors.Is(err, os.ErrNotExist) || errors.Is(err, ErrMalformed) {
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("licensex: load stored revision: %w", err)
+	}
+	payload, err := verifyPayload(data, m.pubKeys, options)
+	if err == nil {
+		m.rememberRevision(payload)
+	}
+	return nil
+}
+
+// checkRevision 检查版本回退和冲突，兼容没有版本号的历史文件。
+func (m *Manager) checkRevision(payload Payload) error {
+	if payload.Revision < m.revision ||
+		payload.Revision > 0 && payload.Revision == m.revision && payload.LicenseID != m.revisionLicense {
+		return ErrLicenseRollback
+	}
+	return nil
+}
+
+// rememberRevision 保存已验证的最高版本，加载失败清除业务授权时仍保留。
+func (m *Manager) rememberRevision(payload Payload) {
+	if payload.Revision > m.revision {
+		m.revision = payload.Revision
+		m.revisionLicense = payload.LicenseID
+	}
 }
 
 // Status 返回当前时间的可信授权详情；无授权时返回 LicenseStateNotActivated 和 ErrNotActivated。

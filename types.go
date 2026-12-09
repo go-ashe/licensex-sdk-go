@@ -9,6 +9,7 @@ import (
 // Payload 是经过签名的授权载荷。
 type Payload struct {
 	SchemaVersion int        `json:"schemaVersion"`         // 授权载荷的格式版本，必须等于 SchemaVersion，用于检查数据格式兼容性。
+	Revision      int64      `json:"revision,omitempty"`    // 签发顺序，正数递增，旧授权缺省为 0。
 	LicenseID     string     `json:"licenseId"`             // 授权文件的唯一编号。
 	KeyID         string     `json:"keyId"`                 // 签发时使用的密钥编号，用于选择受信公钥。
 	Product       string     `json:"product"`               // 被授权的产品标识。
